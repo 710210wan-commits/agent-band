@@ -1,0 +1,3 @@
+interface:
+  display_name: "Team Review 额度"
+  short_description: "查询本机 Codex 和 Kimi Code 剩余额度与重置时间"

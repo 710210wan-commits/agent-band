@@ -1,0 +1,6 @@
+interface:
+  display_name: "Team Review 交叉审查"
+  short_description: "默认 Codex 和 Kimi 双审，显式 trio 增加宿主机 Gemini 4 Neon High"
+  default_prompt: "用 $team-review 审查当前仓库的暂存差异，核实后用中文报告。"
+policy:
+  allow_implicit_invocation: false

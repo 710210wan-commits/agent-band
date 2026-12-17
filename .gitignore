@@ -1,0 +1,13 @@
+.venv/
+.superpowers/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+.local/
+/work/
+*.bundle
+*.pem
+*.pfx
+*.key

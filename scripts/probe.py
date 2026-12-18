@@ -10,6 +10,8 @@ import tempfile
 from ai_jury import adapters, cli, findings
 
 ROOT = Path(__file__).resolve().parents[1]
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT))
 FIXTURE = ROOT / "tests/fixtures/discount.diff"
 EXPECTED = "bacc4b16f9bf9afae50ff5ac3cef3789fc5807de989e203a81f18403958ce962"
 
@@ -71,7 +73,8 @@ class Kimi(CheckedResponse, adapters.ClaudeAdapter):
         return result
 
     def available(self):
-        return (Path.home() / ".local/bin/claude.exe").is_file()
+        from scripts import clients
+        return clients.claude() is not None
 
     def build_argv(self, prompt):
         args = super().build_argv(prompt)
@@ -92,11 +95,8 @@ class DesktopCodex(CheckedResponse, adapters.CodexAdapter):
 
 
 def desktop_cli():
-    path = Path(os.environ.get("CODEX_APP_RUNTIME_CLI_PATH", "")).resolve()
-    if (not path.is_file() or path.parent.parent.parent.parent != Path(r"C:\Program Files\WindowsApps")
-            or not path.match("OpenAI.Codex_*__2p2nqsd0c76g0/app/resources/codex.exe")):
-        raise RuntimeError("Set CODEX_APP_RUNTIME_CLI_PATH to the Codex desktop runtime")
-    return str(path)
+    from scripts import clients
+    return clients.codex()
 
 
 def clean_environment():
@@ -148,8 +148,7 @@ def main():
         return cli.main([*args, "--config-validate"])
     if options.self:
         # Under -I only import local modules from the trusted tool checkout.
-        sys.path.insert(0, str(ROOT / "scripts"))
-        from snapshot import Blocked, capture
+        from scripts.snapshot import Blocked, capture
         try:
             snapshot = capture(ROOT, options.scope or "staged", options.base)
         except Blocked as exc:

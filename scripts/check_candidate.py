@@ -1,4 +1,4 @@
-"""Run only explicitly reviewed D3 additions inside a disposable Windows AppContainer."""
+"""Verify explicit candidate files in a disposable isolated workspace."""
 from pathlib import Path
 import re
 import shutil
@@ -26,8 +26,42 @@ sys.exit(71)
 """
 
 
-def isolated(files):
-    """No shell, credentials, project code, site packages or network capabilities."""
+# CPython 3.13 on Windows requests a user-only ACL for mkdtemp (0700).
+# An AppContainer cannot set that ACL. Only for tempfile's own direct children
+# of a fresh scratch folder, inherit the private sandbox directory ACL instead.
+CONTAINER_TEMP = """
+import os, pathlib, tempfile
+_scratch = pathlib.Path.cwd() / "_scratch"
+_scratch.mkdir()
+tempfile.tempdir = str(_scratch)
+class _TempOS:
+    def __getattr__(self, name):
+        return getattr(os, name)
+    def mkdir(self, path, mode=0o777):
+        if mode == 0o700 and pathlib.Path(os.fsdecode(path)).parent == _scratch:
+            return os.mkdir(path)
+        return os.mkdir(path, mode)
+tempfile._os = _TempOS()
+"""
+
+
+def isolated(files, *, verify_package=None, fixtures=None, container_temp=False):
+    """Only the approved source subset enters a disposable workspace."""
+    from scripts import languages
+    if languages.family(files) != "python":
+        if verify_package or fixtures or container_temp:
+            raise Blocked("unexpected verification package")
+        from scripts import language_tools
+        return language_tools.isolated(files)
+    if verify_package:
+        from scripts import integration
+        if verify_package != {"ai_jury": integration.JURY_SOURCES}:
+            raise Blocked("unknown verification package")
+        files = {**files, **integration.jury_sources()}
+    if fixtures:
+        if any(not re.fullmatch(r"tests/fixtures/[a-zA-Z0-9_-]{1,80}\.(?:json|diff|txt|csv)", f) for f in fixtures):
+            raise Blocked("unsafe fixture path")
+        files = {**files, **fixtures}
     base = Path(sys._base_executable).parent
     with tempfile.TemporaryDirectory(prefix="band-verify-") as td:
         work = Path(td) / "workspace"
@@ -43,7 +77,7 @@ def isolated(files):
                 dest = work / path
                 dest.parent.mkdir(exist_ok=True)
                 dest.write_bytes(code.encode())
-            args = [work / "python.exe", "-I", "-S", "-B", "-X", "utf8", "-c", CHECK]
+            args = [work / "python.exe", "-I", "-S", "-B", "-X", "utf8", "-c", (CONTAINER_TEMP if container_temp else "") + CHECK]
             with process(sid, work, args, pipes=True) as (handle, pipes):
                 pipes[0].close()
                 status = finish(handle, 20)

@@ -6,7 +6,7 @@ import re
 from threading import Event
 from time import monotonic
 
-from scripts.snapshot import SENSITIVE
+from scripts.path_policy import SENSITIVE
 
 MODELS = {"kimi": "k3.1-pro[1m]", "gemini": "gemini-4-neon-high"}
 REQUIRED = {"id", "worker", "writes", "packet", "delay_ms", "timeout_ms"}
@@ -114,7 +114,8 @@ def _schedule(jobs, allowed, limit, quota, pool, client):
         elif 0 < pct < 20:
             warnings.append(name + ":low_quota")
 
-    results = {j["id"]: dict(worker=j["worker"], model=MODELS[j["worker"]]) for j in jobs}
+    results = {j["id"]: dict(worker=j["worker"], model=j["model"] if "model" in j else MODELS[j["worker"]])
+               for j in jobs}
     writes = {j["id"]: {p.casefold() for p in j["writes"]} for j in jobs}
     pending = []
     for job in jobs:

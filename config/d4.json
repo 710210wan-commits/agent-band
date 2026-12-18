@@ -1,0 +1,13 @@
+{
+  "edits": [
+    {
+      "path": "scripts/dispatch.py",
+      "goal": "In _schedule, include counts in the returned dict. Map each observed final task status to its count, including tasks that never started. Empty input gives {} for counts. Keep every existing field and behavior. Minimal change only."
+    },
+    {
+      "path": "tests/test_dispatch.py",
+      "goal": "Add unittest assertions to existing cases for simulate returning an extra counts dict mapping each observed final task status to its count, including tasks that never started. Cover mixed blocked/unauthorized/ok, zero quota exhausted, and empty jobs ({}). Keep existing checks. Minimal change only."
+    }
+  ],
+  "support": ["scripts/path_policy.py"]
+}

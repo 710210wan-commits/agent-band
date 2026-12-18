@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Band · 协作进度</title>
+<link href="/monitor.css" rel="stylesheet"><script defer src="/monitor.js"></script>
+</head><body>
+<header><div class="wrap bar">
+  <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#abf3c7"/><path d="M8 16v5m5-11v16m5-20v24m5-17v10m5-7v5" stroke="#132f28" stroke-width="3" stroke-linecap="round"/></svg>
+  <b>Agent Band</b><span>只读监视器</span><small id="online" role="status">正在连接</small>
+</div></header>
+<main class="wrap">
+  <div class="title"><div><h1>协作进度</h1><p>操作和确认均在原 Agent 会话中进行。</p></div><span id="stamp"></span></div>
+  <div class="columns">
+    <div><section id="current"></section>
+    <section><h2>最近活动 <small>最近 7 天</small></h2><div id="recent"></div></section></div>
+    <aside><section><h2>提醒</h2><div id="notices" aria-live="polite"></div></section>
+      <p class="note">仅显示通过 Agent Band 执行的阶段。项目与计划使用短标识，代码、路径和对话内容不会出现在这里。</p>
+    </aside>
+  </div>
+</main></body></html>

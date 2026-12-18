@@ -1,0 +1,13 @@
+{
+  "edits": [
+    {
+      "path": "dashboard/monitor.js",
+      "goal": "Format elapsed times of at least one hour in duration(r) as H 小时 M 分 S 秒, preserving shorter formats and the zero lower bound. No changes to polling or UI controls."
+    },
+    {
+      "path": "tests/monitor.test.js",
+      "create": true,
+      "goal": "Use node:test and node:assert/strict. Read dashboard/monitor.js relative to __dirname using node:fs, extract only function duration(r) up to function focusRow, and evaluate the function using node:vm in an empty context. Check completed durations -1, 59, 60, 3600 and 3661 seconds, expecting 0 秒, 59 秒, 1 分 0 秒, 1 小时 0 分 0 秒 and 1 小时 1 分 1 秒. Do not run the browser app."
+    }
+  ]
+}

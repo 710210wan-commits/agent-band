@@ -149,7 +149,7 @@ class SnapshotTests(unittest.TestCase):
     def test_self_review_empty_and_wrong_hash_stop_before_jury(self):
         folder = self.repo / "scripts"
         folder.mkdir()
-        for name in ("probe.py", "snapshot.py"):
+        for name in ("probe.py", "snapshot.py", "path_policy.py"):
             shutil.copy(ROOT / "scripts" / name, folder)
         cmd = [sys.executable, "-I", "-X", "utf8", str(folder / "probe.py"),
                "--self", "--live", "--sha256", "0" * 64]

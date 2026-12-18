@@ -71,7 +71,8 @@ class RunnerTests(unittest.TestCase):
         args = ["claude.exe", "--permission-mode", "dontAsk"]
         expired = subprocess.TimeoutExpired(args, 120)
         self.assertEqual(adapters.classify_stderr(1, str(expired)), "permission_prompt")
-        with patch.object(kimi_child.winreg, "OpenKey", return_value=MagicMock()), \
+        with patch.object(kimi_child.clients, "claude", return_value="claude.exe"), \
+             patch.object(kimi_child.winreg, "OpenKey", return_value=MagicMock()), \
              patch.object(kimi_child.winreg, "QueryValueEx", return_value=("sk-kimi-test", 1)), \
              patch.object(sys, "stdin", MagicMock()), patch.object(subprocess, "run", side_effect=expired):
             with self.assertRaises(SystemExit) as raised:

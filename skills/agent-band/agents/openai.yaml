@@ -1,0 +1,6 @@
+interface:
+  display_name: "Agent Band 多模型协作"
+  short_description: "在当前会话协调公开资料调研、原文核对、协作开发和交叉审查"
+  default_prompt: "用 $agent-band 根据当前仓库的开发语言安排实现与测试，验证和双审后展示候选补丁。"
+policy:
+  allow_implicit_invocation: true

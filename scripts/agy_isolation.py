@@ -63,7 +63,7 @@ def require(ok):
 
 
 @contextmanager
-def identity(folder):
+def identity(folder, *, package_temp=False):
     # Only delete the random profile we created successfully. No loopback exemption.
     sid = P()
     name = "TeamReview." + secrets.token_hex(12)
@@ -75,6 +75,8 @@ def identity(folder):
         require(string_sid(sid, ct.byref(label)))
         subprocess.run([SYS / "icacls.exe", folder, "/grant", f"*{label.value}:(OI)(CI)(M)"],
                        check=True, capture_output=True, timeout=5)
+        if package_temp:
+            (folder / "Packages" / name.lower() / "AC" / "Temp").mkdir(parents=True)
         yield sid
     finally:
         free_string(label)
@@ -85,9 +87,12 @@ def identity(folder):
 
 
 @contextmanager
-def process(sid, work, argv, *, pipes=False, proxy=None):
+def process(sid, work, argv, *, pipes=False, proxy=None, framework_compile=False):
     # Windows attaches the Job and capability-free AppContainer at process creation.
-    with job_limits(1) as job, ExitStack() as parent, ExitStack() as child:
+    # Legacy Framework csc invokes the system resource compiler CVTRES.EXE.
+    if framework_compile and Path(argv[0]) != SYS.parent / "Microsoft.NET/Framework64/v4.0.30319/csc.exe":
+        raise ValueError("unexpected compiler")
+    with job_limits(2 if framework_compile else 1) as job, ExitStack() as parent, ExitStack() as child:
         values = [(0x20009, Capabilities(sid)), (0x2000D, wt.HANDLE(job))]
         startup = Startup(cb=ct.sizeof(Startup))
         channels = []

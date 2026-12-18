@@ -84,7 +84,8 @@ class ProbeTests(unittest.TestCase):
             claude.touch()
             desktop = home / "codex.exe"
             desktop.touch()
-            with patch.object(Path, "home", return_value=home), patch.dict(
+            with patch("scripts.clients.publisher", return_value="Anthropic, PBC"), \
+                    patch.object(Path, "home", return_value=home), patch.dict(
                 probe["DesktopCodex"].build_argv.__globals__, desktop_cli=lambda: str(desktop)
             ):
                 for cls, command in (("DesktopCodex", "codex"), ("Kimi", "claude")):

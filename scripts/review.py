@@ -240,16 +240,26 @@ def main(argv=None):
     select.add_argument("--mock", action="store_true")
     select.add_argument("--live", action="store_true")
     args = parser.parse_args(argv)
+    from scripts.activity import Stage
+    # Embedded callers own their activity stream. Only the standalone CLI records this stage.
+    observer = Stage("diff" if argv is None else None, args.repo, mock=args.mock,
+                     panel="trio" if args.trio else "dual")
     try:
         snap = capture(args.repo, args.scope, args.base)
     except Blocked as exc:
+        observer.finish(2)
         print(f"Blocked: {exc}", file=sys.stderr)
         return 2
     if (args.sha256 is not None or (args.live and snap.diff)) and args.sha256 != snap.sha256:
+        observer.finish(2)
         print("Snapshot SHA-256 missing or changed. Nothing sent.", file=sys.stderr)
         return 2
     panel = ("trio" if args.live else "mock-trio") if args.trio else ("dual" if args.live else "mock")
-    result = run_review(snap, args.mode, panel)
+    try:
+        result = run_review(snap, args.mode, panel)
+    except KeyboardInterrupt:
+        observer.finish(130)
+        raise
     current_hash = snap.sha256
     if snap.diff:
         try:
@@ -260,6 +270,7 @@ def main(argv=None):
         except Blocked:
             current_hash = ""
             result.fail("snapshot_unavailable")
+    observer.finish(result.exit_code, result.status)
     if args.report:
         from scripts.report import summarize
         print(summarize(result, snap, current_hash))

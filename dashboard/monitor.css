@@ -1,0 +1,23 @@
+*{box-sizing:border-box}body{margin:0;background:#f3f6f4;color:#172724;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{width:min(1090px,92%);margin:auto}
+header{background:#102723;color:white}.bar,.title,h2,.entry,.entry>div,.role,.heading{display:flex;align-items:center;gap:12px}
+.bar{height:70px}.bar b{font-size:21px;letter-spacing:-.6px}.bar span{color:#bad3c9;border-left:1px solid #426057;padding-left:16px}
+#online{margin-left:auto;color:#b9f8d0;font-size:13px}#online:before,.led:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:currentColor}
+#online.lost{color:#ffd2a5}
+.title,h2,.heading{justify-content:space-between;flex-wrap:wrap}
+.title{margin:32px 0 22px}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-.8px}h2{font-size:18px;margin-bottom:14px}
+p,small,#stamp,time{color:#586d65;font-size:13px}small{font-weight:400}
+.columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:20px}
+section{background:white;border-radius:15px;border:1px solid #dbe6e0;padding:22px 24px;box-shadow:0 3px 7px #1d432905;margin-bottom:18px}
+#current{border-top:3px solid #138664}#current h2{color:#11644f}
+article+article,.entry+.entry,.alert+.alert{border-top:1px solid #e2ebe6;margin-top:13px;padding-top:13px}
+.heading strong{font-size:21px}.heading{margin-bottom:5px}
+.badge{display:inline-block;white-space:nowrap;font-size:12px;padding:3px 10px;background:#eff3f1;color:#506960;border-radius:20px}
+.busy{background:#e8f0ff;color:#285ea6}.done{background:#e1f7e9;color:#116348}.warn{color:#944525;background:#fff0df}
+progress{display:block;margin:16px 0 10px;width:100%;height:7px;border:0;border-radius:8px;overflow:hidden;accent-color:#14785f}
+progress::-webkit-progress-bar{background:#edf2ef}progress::-webkit-progress-value{background:#14785f}
+.role{padding:6px 0}.role b{font-weight:500;flex:1}
+.entry>div{display:block;flex:1}.entry time{width:76px}.entry small{display:block;font-size:12px}
+.alert strong{display:block;margin:3px 0}.alert time{font-size:12px}
+.note{padding:0 10px;line-height:1.9}.empty{padding:12px 0 8px}
+@media(max-width:780px){.columns{grid-template-columns:1fr;gap:0}section{padding:17px}.bar span{display:none}.entry{gap:8px}.entry time{width:50px;font-size:12px}.title{margin:20px 0}.heading strong{font-size:18px}.role{gap:7px;font-size:13px}}

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Band · 协作控制台</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+<script defer src="/profiles.js"></script>
+<script defer src="/setup.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#abf3c7"/><path d="M8 16v5m5-11v16m5-20v24m5-17v10m5-7v5" stroke="#132f28" stroke-width="3" stroke-linecap="round"/></svg>Agent Band</div>
+  <span class="local">本机控制台</span>
+  <button id="privacy">隐藏额度</button><button id="stop">停止服务</button>
+</div></header>
+<main class="wrap compact">
+  <div class="row title"><div><h1>协作控制台</h1><p id="status" role="status">正在读取本机账户…</p></div>
+    <div class="controls"><button id="expand" aria-controls="cards" aria-expanded="false">展开额度明细</button><select aria-label="自动刷新间隔" id="period"><option value="0">手动刷新</option><option value="60">每分钟</option><option value="300" selected>每 5 分钟</option><option value="900">每 15 分钟</option></select>
+    <button class="primary" id="refresh">刷新额度</button></div>
+  </div>
+  <section class="cards" id="cards" aria-label="各账户额度"></section>
+  <div class="row note"><span>按账户共享额度池显示，低于 20% 提醒。重置时间为北京时间。</span><span id="next"></span></div>
+  <nav id="pages" aria-label="控制台视图">
+    <button id="showTeams" aria-pressed="true">协作分工</button>
+    <button id="showProfiles" aria-pressed="false">能力档案</button>
+    <button id="showResearch" aria-pressed="false">独立调研</button>
+    <button id="showProviders" aria-pressed="false">模型接入中心 <span id="providerCount">·</span></button>
+    <button id="showSetup" aria-pressed="false">本机环境</button>
+  </nav>
+  <section id="research" class="panel" hidden>
+    <div class="row"><div><h2>独立调研</h2><p>分别选择搜索和核对原文的席位。问题与授权留在原 Agent 会话。</p></div>
+      <span class="active">只读 · 无需 Git 仓库</span></div>
+    <form id="researchForm">
+      <div id="researchRows"></div>
+      <div class="researchNotes">
+        <div><b>独立模式</b><p>按任务类型调用全部勾选席位。核对时由本机读取网页，每页最多发送 32,000 字符，逐字匹配引文。</p></div>
+        <div><b>智能编排</b><p>勾选席位作为候选。仅一席搜索，每页分配一席核对。质疑和汇总席会收到前序摘要与引文。</p></div>
+      </div>
+      <div class="row" id="flowHeader"><b>智能派单推演</b>
+        <label>指定原文数量 <select id="flowPages"><option value="0">无原文</option><option value="1">1 页</option>
+          <option value="2" selected>2 页</option><option value="3">3 页</option></select></label>
+      </div>
+      <div id="flowSteps" aria-live="polite"></div>
+      <small id="flowHint"></small>
+      <p id="researchInfo" role="status">正在读取分工…</p>
+      <div class="controls"><button class="primary" id="saveResearch" disabled>保存调研分工</button>
+        <button type="button" id="undoResearch" disabled>撤销修改</button></div>
+      <small>保存不会发起请求或授予发送权限。多席分别消耗额度。使用 Gemini 需单独授权宿主机访问。</small>
+    </form>
+  </section>
+  <section id="profiles" class="panel" hidden>
+    <div class="row"><div><h2>模型能力档案</h2>
+      <p>每个型号单独保存。只影响自动分配，手动指定的角色优先。</p></div>
+      <span class="active" id="profileCount"></span>
+    </div>
+    <p id="profileLoading" role="status">正在读取本机配置…</p>
+    <div id="profileGrid" hidden>
+      <form id="profileForm">
+        <label>开发与调研型号<select id="profileKey" required></select></label>
+        <div id="profileMeta"></div>
+        <div class="profileFields">
+          <label>模型来源<select id="origin"></select></label>
+          <label>计费方式<select id="billing"></select></label>
+          <label>保留额度（%）<input id="reserve" type="number" min="0" max="100" step="1" required></label>
+        </div>
+        <p class="profileNote">保留量为 0 时不设门槛。设置后，剩余额度未超过保留量或额度未知时跳过该席。</p>
+        <fieldset id="autoRoles"><legend>可自动分配的角色</legend>
+          <label><input id="autoImpl" type="checkbox">代码实现</label>
+          <label><input id="autoTest" type="checkbox">编写测试</label>
+        </fieldset>
+        <p id="profileGuard"></p>
+        <div id="talents"></div>
+        <div class="controls"><button type="submit" id="saveProfile" class="primary">保存档案</button>
+          <button type="button" id="undoProfile">撤销修改</button>
+          <button type="button" id="resetProfile">恢复默认</button></div>
+        <p id="profileStatus" role="status"></p>
+      </form>
+      <aside id="simulate">
+        <h3>开发派单推演</h3><p id="simTeam"></p>
+        <label>开发语言<select id="simLanguage"><option value="">不限语言</option>
+          <option value="typescript">TypeScript</option><option value="javascript">JavaScript</option>
+          <option value="csharp">C# · .NET Framework</option><option value="python">Python</option></select></label>
+        <div class="profileFields">
+          <label>任务类型<select id="simKind"><option value="general">通用开发</option><option value="feature">新功能</option>
+          <option value="fix">修复缺陷</option><option value="refactor">重构</option><option value="ui">界面开发</option></select></label>
+          <label>改动规模<select id="simSize"><option value="tiny">极小</option><option value="normal" selected>常规</option><option value="large">大型</option></select></label>
+        </div>
+        <div id="simResult" aria-live="polite"></div>
+        <p class="profileNote">使用已保存的档案和最近一次额度，假设列出的席位均获授权。只做推演，不读取项目、不调用模型。实际派单还会检查授权和通道状态。</p>
+        <p class="profileNote">架构与正式审查按预设执行。Codex 当前只参与主控与审查。</p>
+      </aside>
+    </div>
+  </section>
+  <section id="setup" class="panel" hidden>
+    <div class="row">
+      <div><h2 id="setupTitle">本机环境检测</h2>
+      <p id="scanStatus" role="status">正在检测本机程序与登录状态…</p></div>
+      <div class="controls"><button id="rescan">重新检测</button><button id="skipSetup">返回分工</button></div>
+    </div>
+    <div class="setupGrid">
+      <div>
+        <div class="deviceHead"><h3>客户端与账户</h3><small>只读检测 · 不发起推理</small></div>
+        <div id="devices" aria-live="polite"></div>
+        <div class="deviceHead"><h3>语言验证环境</h3><small>工具检测 · 不执行项目</small></div>
+        <div id="languageTools"></div>
+        <div class="deviceHead"><h3>本机代理</h3><small>仅用于 Antigravity</small></div>
+        <form id="network" class="controls">
+          <label>127.0.0.1 <input id="port" type="number" min="1" max="65535" step="1" placeholder="自动检测" aria-label="本机代理端口"></label>
+          <button id="setProxy">保存并检测</button><button type="button" id="autoPort">跟随系统</button>
+        </form>
+        <p id="netStatus"></p>
+      </div>
+      <div class="setupSide">
+        <div class="suggest">
+          <small>协作预设</small><h3>推荐分工</h3>
+          <div id="pool"></div><div id="proposal"></div>
+          <p id="readiness"></p>
+          <button id="usePlan" class="primary" disabled>查看分工草稿</button>
+          <button id="manual">手动接入模型</button>
+          <small>草稿需另行保存。不会自动派单或开启三审。</small>
+        </div>
+        <div class="toolsBox"><h3>开发工具与 Codex 技能</h3><p id="requirements"></p>
+          <div id="skillRows"></div>
+          <button id="addSkills" hidden>补装缺失技能</button>
+          <p id="skillHint">接入其他宿主请运行 Connect-Agent-Band.cmd，完成后新开会话。</p>
+        </div>
+      </div>
+    </div>
+    <p id="setupMessage" role="status"></p>
+  </section>
+  <section id="providers" class="panel" hidden>
+    <div class="row"><div><h2>添加模型</h2><p>每次接入一个型号，保存后可分配给架构、实现或测试。</p></div>
+    <button id="backTeam">返回分工</button></div>
+    <div id="kinds">
+      <button data-kind="openai"><b>OpenAI 兼容</b><small>自定义服务地址</small></button>
+      <button data-kind="deepseek"><b>DeepSeek</b><small>官方 API</small></button>
+      <button data-kind="qwen"><b>Qwen</b><small>阿里云百炼</small></button>
+      <button data-kind="ollama"><b>Ollama</b><small>本机服务</small></button>
+    </div>
+    <div class="row"><h3>已接入模型</h3><small id="slots"></small></div>
+    <div id="registry"></div>
+    <p id="providerStatus" role="status">正在读取本机配置…</p>
+    <p class="tip">新增模型不会自动接收代码。测试响应会发送固定短句，可能计费。没有接入额度接口的服务不显示余额。</p>
+  </section>
+  <section class="panel" id="studio">
+    <div class="row"><div class="controls"><h2>协作预设</h2><span class="active" id="active">读取中</span></div>
+      <select aria-label="我的预设" id="custom" disabled><option>我的预设</option></select></div>
+    <div id="templates" aria-label="内置预设"><p>正在查询本机型号和预设…</p></div>
+    <div id="editor" hidden>
+      <div class="layout">
+        <div>
+          <h3>角色分工</h3>
+          <div id="roles">
+            <label>架构设计<select id="architect"><option value="codex">Codex 主控</option><option value="manual">自行设计</option><option value="kimi">Kimi 方案</option><option value="gemini">Gemini 方案</option></select></label>
+            <label>代码实现<select id="impl"><option value="auto">自动分配</option><option value="kimi">Kimi</option><option value="gemini">Gemini</option></select></label>
+            <label>编写测试<select id="test"><option value="auto">自动分配</option><option value="kimi">Kimi</option><option value="gemini">Gemini</option></select></label>
+            <label>交叉审查<select id="panel"><option value="dual">Codex + Kimi</option><option value="trio">Codex + Kimi + Gemini</option></select></label>
+            <label>审查深度<select id="mode"><option value="normal">普通 · 一轮</option><option value="deep">深度 · 两轮互评与核验</option></select></label>
+          </div>
+        </div>
+        <aside><div class="row"><h3>分工预览</h3><span id="strategy"></span></div>
+          <div id="flow"></div><p id="warning"></p>
+        </aside>
+      </div>
+      <div id="choices"></div>
+      <p id="notice"></p>
+      <div class="row actions">
+        <div><strong id="draft"></strong><p id="saved" role="status"></p></div>
+        <div class="controls"><button id="delete" hidden>删除</button><button id="restore">撤销修改</button>
+          <button id="copy">另存为</button><button id="save" class="primary">启用预设</button></div>
+      </div>
+    </div>
+  </section>
+  <details><summary>查看服务返回的型号目录 <span id="count"></span></summary><div id="catalog"></div>
+    <p>列入目录不代表有调用权限。Codex 当前用于审查，专用编排型号和未适配的别名不参与开发派单。</p></details>
+  <footer>Agent Band · v0.3.0 <span>本机设置　/　用 Watch-Agent-Band.cmd 查看只读进度</span></footer>
+</main>
+<dialog id="connection">
+  <form id="connectForm" autocomplete="off">
+    <div class="row"><h2 id="connectTitle">添加模型</h2><button type="button" id="closeConnect" aria-label="取消">×</button></div>
+    <label>显示名称<input id="connectionName" maxlength="40" placeholder="例如　后端助手" required></label>
+    <label>服务地址（Base URL）<input id="base" required maxlength="320" spellcheck="false"></label>
+    <small id="baseHint"></small>
+    <label>认证方式<select id="auth"></select></label>
+    <label id="keyField" hidden>API Key<input id="apiKey" type="password" autocomplete="new-password" maxlength="2048"></label>
+    <small id="authNote"></small>
+    <div class="modelField"><label>请求型号 ID<input id="modelId" required maxlength="160" spellcheck="false" list="suggestions" placeholder="手动填写或读取型号"></label>
+      <datalist id="suggestions"></datalist>
+      <button type="button" id="fetchModels">读取型号</button>
+    </div>
+    <select aria-label="可用型号" id="foundModels" hidden></select>
+    <details id="advanced"><summary>高级设置 · 响应型号</summary>
+      <label>预期响应型号 ID<input id="responseModel" maxlength="160" placeholder="默认与请求型号一致"></label>
+      <small>仅在服务使用固定别名、实际返回其他明确型号时填写。校验不一致将阻断。</small>
+    </details>
+    <p id="connectStatus" role="status"></p>
+    <div class="row"><button type="button" id="cancelConnect">取消</button><button id="saveConnection" class="primary">保存模型</button></div>
+  </form>
+</dialog>
+<dialog id="naming"><form id="newTeam"><h2>另存为协作预设</h2>
+  <label>预设名称<input id="teamName" type="text" maxlength="32" required autocomplete="off" placeholder="例如　后端重构"></label>
+  <p id="nameError" role="alert">可用中文、字母、数字、空格、点、下划线和短横线。</p>
+  <div class="controls"><button type="button" id="dismiss">取消</button><button class="primary" id="create">保存并启用</button></div></form></dialog>
+<dialog id="confirm"><h2>停止本机服务？</h2><p>所有已打开的看板将断开，已保存的选择会保留。</p><div class="controls"><button id="cancel">取消</button><button id="end" class="primary">停止服务</button></div></dialog>
+</body></html>

@@ -13,15 +13,14 @@ from threading import Timer
 
 from ai_jury.redaction import redact
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.path_policy import SENSITIVE
+
 MAX_DIFF = 128 * 1024
 MAX_OUTPUT = 2 * 1024 * 1024  # Includes raw records or the untracked file list.
 GIT = shutil.which("git.exe" if os.name == "nt" else "git", path=os.environ.get("PATH", ""))
-SENSITIVE = re.compile(
-    r"(^|/)(\.env(?:[.-].*)?|\.npmrc|\.netrc|\.pypirc|\.git-credentials|"
-    r"(\.aws|\.ssh|secrets?|credentials?)/.*|id_(rsa|dsa|ecdsa|ed25519)(\..*)?|"
-    r"(secrets?|credentials?|service[-_]?account)([.-].*)?|.*\.(pem|key|p12|pfx|jks))$",
-    re.I,
-)
 SECRET = re.compile(
     r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|"
     r"""(?:\b|[_-])(?:password|passwd|api[_-]?key|secret|token)["']?[ \t]*[:=][ \t]*"""

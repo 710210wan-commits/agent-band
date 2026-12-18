@@ -1,24 +1,53 @@
-# Agent Band v0.2.0 · 本地多模型协作
+# Agent Band v0.3.0 · 本地多模型协作
 
-**已实现交叉审查、额度查询和可恢复的 Python 开发任务。** 在 Windows 上用 Codex 和 Kimi 并行审查同一份 Git 差异，可选 Gemini 4 Neon High。保留 `$team-review` 和 `$team-quota` 入口。开发模式可把已提交的功能说明拆为实现和测试两项，单独重派，隔离验证后显式批准新增文件。
+在现有 Agent 会话里规划任务、分配实现和测试、查资料、审查 Git 差异。Windows 本地控制台负责检测、额度和分工，只读监视器显示进度。执行前可以核对接收方及发送范围，写回候选需要单独批准。
 
-[D3 开发和恢复](docs/d3.md) · [版本记录](CHANGELOG.md) · [D2 实跑和候选补丁](docs/d2.md) · [D1 离线调度与基准](docs/d1.md) · [第二阶段方案](docs/orchestrator.md) · [宿主机三审实测](docs/host-trio.md)
+[下载 v0.3.0 源码包](https://github.com/710210wan-commits/agent-band/archive/refs/tags/v0.3.0.zip) · [版本变化](CHANGELOG.md) · [接入指南](docs/d5.3.md) · [运行环境](docs/d5.2.5.md)
 
-## 首次使用
+## Windows x64 首次使用
 
-Windows x64、Python 3.13、uv、Git。在仓库根目录用 PowerShell 离线模拟一次审查。安装依赖需联网，模拟不调用模型。
+1. 解压到长期保留、可写的目录。双击 **Start-Agent-Band.cmd**，确认首次安装。缺少 Git 或 uv 时会尝试通过 WinGet 安装。uv 准备 Python 3.13 和锁定依赖。需要联网，不附带模型、客户端、代理或账号。
+2. 在「本机环境」查看检测结果。没有模型账号也可完成设置，双击 **Check-Agent-Band.cmd** 运行离线模拟审查。看到 PASS 表示本地运行环境正常，真实账号需另行验证。
+3. Codex 用户新开会话。Claude Code、Antigravity、Gemini CLI、Kimi CLI 用户运行 **Connect-Agent-Band.cmd**，查看将接入的宿主和已有技能，确认后新开会话。仅安装技能不会使宿主成为可派单的模型。
+4. 在干净的目标 Git 仓库里试一句「用 `$agent-band` 分析这个项目的测试依赖，先列修改范围，暂不派单」。如需实际开发，先在「协作分工」检查席位。双击 **Watch-Agent-Band.cmd** 查看进度，回原会话确认操作。
 
-```powershell
-uv venv --python 3.13 .venv
-uv pip install --python .venv\Scripts\python.exe --require-hashes -r requirements.lock
-.\.venv\Scripts\python.exe -I -X utf8 scripts/probe.py --mock
-```
+<details>
+<summary>查看首次设置页面（模拟未登录状态）</summary>
 
-实审需要已登录的 Codex 桌面 CLI、Claude Code 和 Kimi Code 凭据。Google 第三席单独配置。仓库不附带账号、CLI、代理启动器或技能安装。安装技能时，把复制到用户目录的两份 SKILL.md 中的工具路径改为自己的绝对路径，目标仓库路径另传。隔离诊断另有固定的 Node 指纹，见 [P4.6](docs/p4.6.md)。
+![未配置账号时的安装指引和技能状态](docs/first-run.png)
 
-公开历史从 v0.1.0 快照开始。早期实测记录中的短提交号只在原始开发仓库有效。新克隆可用上面的固定样例，或在有暂存改动的仓库中预演。
+</details>
 
-## 使用方式
+### 选择第一个任务
+
+| 想做什么 | 怎么开始 | 条件 |
+|---|---|---|
+| 只试安装 | [离线自检](Check-Agent-Band.cmd) | 固定合成样例，不需模型登录 |
+| 分析依赖和规划 | [项目规划](docs/d5.9.md) | 本地分析不调用模型。下载包本身没有 Git 历史，请选已提交的 Git 项目 |
+| 分工开发 | [工作流](docs/d5.8.md) · [分批集成](docs/d5.10.md) | 可用 Kimi、宿主 Gemini 或已配置的外接模型。写入检查点前需让目标仓库忽略 `.local/` |
+| 开发语言 | [验证环境](docs/d5.5.md) | Python、JavaScript、TypeScript 或 .NET Framework C#，每批一种语言 |
+| 检索资料 | [调研编排](docs/d5.6.2.md) | 仅分享获准的公开问题和网址。主 Agent 复核证据 |
+| 审查真实改动 | `$team-review` | 默认 Codex + 通过签名 Claude Code 调用的 Kimi Code。可选宿主 Gemini 三审 |
+| 查额度和换型号 | `$team-quota` 或 `$agent-band gui` | 额度按服务可读数据展示。未知不等于耗尽 |
+
+**数据边界**　真实调用会把预览范围内的内容发给对应提供方。宿主 Gemini 没有系统级只读隔离。不要分享 `.local`、看板启动链接、密钥、登录文件或含个人信息的 Git 历史。使用外接接口前核对服务地址和模型。
+
+### 安装、升级与排障
+
+- 已有 Git、uv 的用户可在工具目录用 PowerShell 执行以下两条命令。第一条会安装依赖和缺失的 Codex 技能，第二条离线自检，不启动浏览器。
+
+~~~powershell
+.\Setup-Agent-Band.cmd --yes
+.\Check-Agent-Band.cmd --yes
+~~~
+
+- 从 v0.2.0 升级时，优先在原工具目录更新源码，再运行 Setup-Agent-Band.cmd 补装新增的 `$agent-band`。已存在的同名技能会被保留。若提示 preserved，检查路径和自定义内容，详见[接入指南](docs/d5.3.md)。
+- 未检测到开发席时，可在[接入中心](docs/d5.2.md)添加 OpenAI 兼容接口、DeepSeek、Qwen、Ollama。Kimi CLI 和 Gemini CLI 当前仅检测安装。独立登录、账号额度和推理支持详见[首次设置](docs/d5.2.5.md)。
+- 安装失败时检查 WinGet、Git、uv 和网络。装好工具后重开终端。不要把已有虚拟环境搬到另一目录。Git 版本、技能安装、账号登录和模型可用性是独立检查项。
+
+[协作预设](docs/d5.1.md) · [能力档案](docs/d5.4.md) · [统一调度](docs/d5.7.md) · [已有文件修改](docs/d4.md) · [任务恢复](docs/d3.md)
+
+## Git 差异审查
 
 在目标仓库根目录打开 Codex，按需选一种。
 
@@ -38,9 +67,9 @@ uv pip install --python .venv\Scripts\python.exe --require-hashes -r requirement
 
 **宿主机没有系统级只读隔离。** agy 可能访问文件和网络，勿用于不可信 PR。仅在真实三审中，运行器逐席检查配置、可用性和权限告警，接受已核对的 agy 隔离告警。其他席位出现告警时中止。双审和模拟保留上游 `--strict`。三审仍使用 `--strict-config`、`--sandbox`、权限拒绝规则、临时空目录和进程数限制。只允许已核对的 60 项启动清单，出现工具事件、拒绝提示、身份异常或无有效首轮结果时不计票。事后检查无法撤销工具行为。
 
-桌面端按需运行 `%USERPROFILE%\Desktop\Start-Antigravity-Proxy.cmd`，无需常驻。独立 CLI 使用本项目 `.local\agy.exe` 1.5.32，校验指纹及当前代理 `127.0.0.1:7897`。不复制令牌，不新增登录，不回退到直连或 API。Google 预检失败时保留原双审并标记三审未完成。检查登录和代理后再决定是否重新发起。[安装说明](docs/p4.md) · [宿主机三审实测](docs/host-trio.md)
+桌面端按需运行 `%USERPROFILE%\Desktop\Start-Antigravity-Proxy.cmd`，无需常驻。独立 CLI 优先使用本项目 `.local\agy.exe` 1.5.32，校验指纹。回环代理端口跟随 Windows 系统设置，也可在「本机环境」指定。不复制令牌，不新增登录，不回退到直连或 API。Google 预检失败时保留原双审并标记三审未完成。检查登录和代理后再决定是否重新发起。[安装说明](docs/p4.md) · [宿主机三审实测](docs/host-trio.md)
 
-P4.5 的直接回环对照继续保留。P4.6 新增 `bridge`，在同一临时 AppContainer 内运行签名 Node 和客户端，经匿名管道将 Google OAuth 域名的 CONNECT 请求交给宿主过滤器，再走 7897。已验证 HTTPS，容器内官方 CLI 的凭据库访问仍被拒绝。不会复制宿主令牌、另开登录或切换付费 API。普通双审不运行这些诊断。[P4.5 隔离对照](docs/p4.5.md) · [P4.6 实测和依赖](docs/p4.6.md)
+P4.5 的直接回环对照继续保留。P4.6 新增 `bridge`，在同一临时 AppContainer 内运行签名 Node 和客户端，经匿名管道将 Google OAuth 域名的 CONNECT 请求交给宿主过滤器，再走本机代理。已验证 HTTPS，容器内官方 CLI 的凭据库访问仍被拒绝。不会复制宿主令牌、另开登录或切换付费 API。普通双审不运行这些诊断。[P4.5 隔离对照](docs/p4.5.md) · [P4.6 实测和依赖](docs/p4.6.md)
 
 ```powershell
 $py = '.\.venv\Scripts\python.exe'
@@ -58,7 +87,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py -I -X utf8 scripts/agy.py probe
 ```
 
-用户级技能需单独安装。若当前会话的技能清单未刷新，新开会话输入 `$team-review`。将用户目录副本中的占位符替换为可信工具仓库绝对路径。模板使用 `<AGENT_BAND_HOME>` 的虚拟环境和脚本。重装时先确认目标目录不存在，再把 `skills\team-review` 复制到 `%USERPROFILE%\.codex\skills\team-review`。移动工具后同步更新两份技能路径。
+使用初始化程序安装后，若缺少用户级技能，可在「本机环境」补装。若当前会话的技能清单未刷新，新开会话输入 `$team-review`。将用户目录副本中的占位符替换为可信工具仓库绝对路径。模板使用 `<AGENT_BAND_HOME>` 的虚拟环境和脚本。重装时先确认目标目录不存在，再把 `skills\team-review` 复制到 `%USERPROFILE%\.codex\skills\team-review`。移动工具后同步更新两份技能路径。
 
 只卸载 P3 入口时，核对用户级目录仅有 SKILL.md 和 agents\openai.yaml，移除该目录即可。保留其他技能、CLI、登录、仓库和共用的 .venv。若整个工具退役，才考虑移除工具仓库的隔离环境。P3 无新增运行依赖。
 
@@ -172,7 +201,7 @@ $digest = Read-Host '输入刚才预览的完整 SHA-256'
 
 ```powershell
 $pkg = Get-AppxPackage -Name OpenAI.Codex | Select-Object -First 1
-$env:CODEX_APP_RUNTIME_CLI_PATH = Join-Path $pkg.InstallLocation 'app\resources\codex.exe'
+if ($pkg) { $env:CODEX_APP_RUNTIME_CLI_PATH = Join-Path $pkg.InstallLocation 'app\resources\codex.exe' }
 .\.venv\Scripts\python.exe -I -X utf8 scripts/probe.py --live
 ```
 
@@ -180,10 +209,10 @@ $env:CODEX_APP_RUNTIME_CLI_PATH = Join-Path $pkg.InstallLocation 'app\resources\
 
 ## 重建本地环境
 
-需要 Python 3.13、uv 以及原有 CLI。项目锁定 ai-jury wheel 哈希，使用 uv 创建无 pip 环境。
+需要 Python 3.13、uv 以及原有 CLI。项目锁定 ai-jury wheel 哈希，使用 uv 选择解释器并通过标准库创建无 pip 环境。
 
 ```powershell
-uv venv --python 3.13 .venv
+uv run --no-project --python 3.13 python -I -m venv --without-pip .venv
 uv pip install --python .venv\Scripts\python.exe --require-hashes -r requirements.lock
 ```
 

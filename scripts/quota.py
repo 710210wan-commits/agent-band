@@ -98,7 +98,7 @@ def child_env():
     return {k: v for k, v in os.environ.items() if k.upper() in allow}
 
 
-def rpc(lines, wire):
+def rpc(lines, wire, *, models=False):
     def send(method, **fields):
         print(json.dumps(dict(method=method, **fields)), file=wire, flush=True)
 
@@ -114,12 +114,15 @@ def rpc(lines, wire):
         if expected == 2:
             return item["result"]
         send("initialized")
-        send("account/rateLimits/read", id=2, params={})
+        if models:
+            send("model/list", id=2, params={"includeHidden": False, "limit": 100})
+        else:
+            send("account/rateLimits/read", id=2, params={})
         expected = 2
     raise RuntimeError("No response")
 
 
-def read_codex():
+def read_codex(*, models=False):
     binary = desktop_cli()
     # Stay outside the reviewed repository. Windows helpers may keep cwd open
     # briefly after the server exits, so use the trusted installation directory.
@@ -131,7 +134,7 @@ def read_codex():
         deadline = Timer(15, proc.kill)
         deadline.start()
         try:
-            return rpc(proc.stdout, proc.stdin)
+            return rpc(proc.stdout, proc.stdin, models=models)
         finally:
             deadline.cancel()
             try:
@@ -146,13 +149,10 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def read_kimi():
-    import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as registry:
-        key, _ = winreg.QueryValueEx(registry, "MOONSHOT_API_KEY")
-    if not isinstance(key, str) or not key.startswith("sk-kimi-"):
-        raise ValueError("Kimi Code unavailable")
-    req = Request(KIMI_URL)
+def read_kimi(*, models=False):
+    from scripts.clients import kimi_token
+    key = kimi_token()
+    req = Request("https://api.kimi.com/coding/v1/models" if models else KIMI_URL)
     req.add_unredirected_header("Authorization", "Bearer " + key)
     with build_opener(NoRedirect).open(req, timeout=10) as response:
         raw = response.read(262145)

@@ -6,7 +6,7 @@ description: 查询本机 Team Review 使用的 Codex 与 Kimi Code 账户剩余
 用 PowerShell 在任意目录运行本机只读查询。需要正常联网和当前用户的登录环境。
 
 ```powershell
-& 'S:\Projects\team-review\.venv\Scripts\python.exe' -I -X utf8 'S:\Projects\team-review\scripts\quota.py' --json
+& '<AGENT_BAND_HOME>\.venv\Scripts\python.exe' -I -X utf8 '<AGENT_BAND_HOME>\scripts\quota.py' --json
 ```
 
 按服务列出实际返回的窗口、剩余百分比、北京时间的采样和重置时间。标出 low 为真的窗口（低于 20%）。这是账户共享配额，不能据此推算剩余请求次数。

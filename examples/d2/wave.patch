@@ -1,0 +1,190 @@
+diff --git a/scripts/wave.py b/scripts/wave.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/wave.py
+@@ -0,0 +1,26 @@
++"""Select a non-conflicting wave of ready development jobs."""
++
++
++def select_wave(jobs, available) -> list[str]:
++    """Greedily select at most one job per worker with disjoint writes."""
++    selected: list[str] = []
++    used_workers: set[str] = set()
++    claimed_paths: set[str] = set()
++
++    for job in jobs:
++        if len(selected) == 2:
++            break
++
++        worker = job["worker"]
++        if worker not in available or worker in used_workers:
++            continue
++
++        writes = {path.casefold() for path in job["writes"]}
++        if writes & claimed_paths:
++            continue
++
++        selected.append(job["id"])
++        used_workers.add(worker)
++        claimed_paths.update(writes)
++
++    return selected
+diff --git a/tests/test_wave.py b/tests/test_wave.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_wave.py
+@@ -0,0 +1,154 @@
++import copy
++import unittest
++
++from scripts.wave import select_wave
++
++
++class SelectWaveTest(unittest.TestCase):
++    def test_empty_queue_returns_empty_list(self) -> None:
++        result = select_wave([], {"kimi", "gemini"})
++        self.assertEqual(result, [])
++
++    def test_no_available_workers_returns_empty_list(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["src/a.py"]},
++            {"id": "j2", "worker": "gemini", "writes": ["src/b.py"]},
++        ]
++        result = select_wave(jobs, set())
++        self.assertEqual(result, [])
++
++    def test_only_kimi_available(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "gemini", "writes": ["src/a.py"]},
++            {"id": "j2", "worker": "kimi", "writes": ["src/b.py"]},
++            {"id": "j3", "worker": "kimi", "writes": ["src/c.py"]},
++        ]
++        result = select_wave(jobs, {"kimi"})
++        self.assertEqual(result, ["j2"])
++
++    def test_only_gemini_available(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["src/a.py"]},
++            {"id": "j2", "worker": "gemini", "writes": ["src/b.py"]},
++            {"id": "j3", "worker": "gemini", "writes": ["src/c.py"]},
++        ]
++        result = select_wave(jobs, {"gemini"})
++        self.assertEqual(result, ["j2"])
++
++    def test_preserves_order_kimi_then_gemini(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["src/a.py"]},
++            {"id": "j2", "worker": "gemini", "writes": ["src/b.py"]},
++            {"id": "j3", "worker": "kimi", "writes": ["src/c.py"]},
++            {"id": "j4", "worker": "gemini", "writes": ["src/d.py"]},
++        ]
++        result = select_wave(jobs, {"kimi", "gemini"})
++        self.assertEqual(result, ["j1", "j2"])
++
++    def test_preserves_order_gemini_then_kimi(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "gemini", "writes": ["src/a.py"]},
++            {"id": "j2", "worker": "kimi", "writes": ["src/b.py"]},
++            {"id": "j3", "worker": "gemini", "writes": ["src/c.py"]},
++            {"id": "j4", "worker": "kimi", "writes": ["src/d.py"]},
++        ]
++        result = select_wave(jobs, {"kimi", "gemini"})
++        self.assertEqual(result, ["j1", "j2"])
++
++    def test_duplicate_worker_selected_at_most_once(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["src/a.py"]},
++            {"id": "j2", "worker": "kimi", "writes": ["src/b.py"]},
++            {"id": "j3", "worker": "kimi", "writes": ["src/c.py"]},
++        ]
++        result = select_wave(jobs, {"kimi", "gemini"})
++        self.assertEqual(result, ["j1"])
++
++    def test_duplicate_worker_skipped_until_other_worker_found(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["src/a.py"]},
++            {"id": "j2", "worker": "kimi", "writes": ["src/b.py"]},
++            {"id": "j3", "worker": "gemini", "writes": ["src/c.py"]},
++        ]
++        result = select_wave(jobs, {"kimi", "gemini"})
++        self.assertEqual(result, ["j1", "j3"])
++
++    def test_single_case_conflict_across_multi_path_writes(self) -> None:
++        jobs = [
++            {
++                "id": "j1",
++                "worker": "kimi",
++                "writes": ["src/alpha.py", "docs/Api/Spec.md", "src/gamma.py"],
++            },
++            {
++                "id": "j2",
++                "worker": "gemini",
++                "writes": ["src/beta.py", "docs/api/spec.md", "src/delta.py"],
++            },
++        ]
++        result = select_wave(jobs, {"kimi", "gemini"})
++        self.assertEqual(result, ["j1"])
++
++    def test_unicode_casefold_conflict_skips_second_job(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["docs/straße.md", "src/a.py"]},
++            {"id": "j2", "worker": "gemini", "writes": ["docs/STRASSE.md", "src/b.py"]},
++        ]
++        result = select_wave(jobs, {"kimi", "gemini"})
++        self.assertEqual(result, ["j1"])
++
++    def test_same_filename_in_different_directories_does_not_conflict(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["pkg_a/index.py"]},
++            {"id": "j2", "worker": "gemini", "writes": ["pkg_b/index.py"]},
++        ]
++        result = select_wave(jobs, {"kimi", "gemini"})
++        self.assertEqual(result, ["j1", "j2"])
++
++    def test_skipped_conflicting_job_does_not_block_later_job(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["src/Shared.py", "src/a.py"]},
++            {"id": "j2", "worker": "gemini", "writes": ["src/shared.py", "src/only_in_j2.py"]},
++            {"id": "j3", "worker": "gemini", "writes": ["src/only_in_j2.py", "src/b.py"]},
++        ]
++        result = select_wave(jobs, {"kimi", "gemini"})
++        self.assertEqual(result, ["j1", "j3"])
++
++    def test_skipped_unavailable_job_does_not_block_later_job_writes(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["src/shared.py"]},
++            {"id": "j2", "worker": "gemini", "writes": ["src/SHARED.py"]},
++        ]
++        result = select_wave(jobs, {"gemini"})
++        self.assertEqual(result, ["j2"])
++
++    def test_skipped_duplicate_worker_job_does_not_block_later_job_writes(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["src/a.py"]},
++            {"id": "j2", "worker": "kimi", "writes": ["src/b.py"]},
++            {"id": "j3", "worker": "gemini", "writes": ["src/B.py"]},
++        ]
++        result = select_wave(jobs, {"kimi", "gemini"})
++        self.assertEqual(result, ["j1", "j3"])
++
++    def test_inputs_are_not_mutated(self) -> None:
++        jobs = [
++            {"id": "j1", "worker": "kimi", "writes": ["src/A.py", "src/b.py"]},
++            {"id": "j2", "worker": "kimi", "writes": ["src/c.py"]},
++            {"id": "j3", "worker": "gemini", "writes": ["src/a.py", "src/d.py"]},
++            {"id": "j4", "worker": "gemini", "writes": ["src/d.py", "src/e.py"]},
++        ]
++        available = {"kimi", "gemini"}
++        jobs_snapshot = copy.deepcopy(jobs)
++        available_snapshot = set(available)
++
++        result = select_wave(jobs, available)
++
++        self.assertEqual(result, ["j1", "j4"])
++        self.assertIsInstance(result, list)
++        self.assertEqual(jobs, jobs_snapshot)
++        self.assertEqual(available, available_snapshot)
++
++
++if __name__ == "__main__":
++    unittest.main()

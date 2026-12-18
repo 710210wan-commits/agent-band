@@ -1,0 +1,115 @@
+diff --git a/scripts/wave.py b/scripts/wave.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/wave.py
+@@ -0,0 +1,48 @@
++"""Select non-conflicting pairs of ready jobs."""
++
++_WORKERS = {"kimi", "gemini"}
++
++
++def select_wave(jobs, available) -> list[str]:
++    """Validate all jobs, then greedily select at most one per worker."""
++    available = set(available)
++    if not available <= _WORKERS:
++        raise ValueError("unknown available worker")
++
++    prepared = []
++    for job in jobs:
++        worker = job["worker"]
++        if worker not in _WORKERS:
++            raise ValueError(f"unknown worker: {worker!r}")
++        writes = []
++        for path in job["writes"]:
++            if (
++                path.startswith("/")
++                or "\\" in path
++                or ":" in path
++                or any(part in {"", ".", ".."} for part in path.split("/"))
++            ):
++                raise ValueError(f"invalid write path: {path!r}")
++            writes.append(path.casefold())
++        prepared.append((job["id"], worker, writes))
++
++    selected = []
++    used = set()
++    reserved = []
++    for job_id, worker, writes in prepared:
++        if len(selected) == 2:
++            break
++        if worker not in available or worker in used:
++            continue
++        if any(
++            path == other
++            or path.startswith(other + "/")
++            or other.startswith(path + "/")
++            for path in writes
++            for other in reserved
++        ):
++            continue
++        selected.append(job_id)
++        used.add(worker)
++        reserved.extend(writes)
++    return selected
+diff --git a/tests/test_wave.py b/tests/test_wave.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_wave.py
+@@ -0,0 +1,57 @@
++import copy
++import unittest
++
++from scripts.wave import select_wave
++
++ALL = {"kimi", "gemini"}
++
++
++def j(jid: str, worker: str, *writes: str) -> dict:
++    return {"id": jid, "worker": worker, "writes": list(writes)}
++
++
++class TestSelectWave(unittest.TestCase):
++    def test_selection_cases(self) -> None:
++        cases = [
++            ("empty", [], ALL, []),
++            ("none_avail", [j("k1", "kimi", "a.py")], set(), []),
++            ("unavail_no_reserve", [j("k1", "kimi", "a.py"), j("g1", "gemini", "a.py")], {"gemini"}, ["g1"]),
++            ("order_dup_worker", [j("g1", "gemini", "a.py"), j("g2", "gemini", "b.py"), j("k1", "kimi", "b.py"), j("k2", "kimi", "c.py")], ALL, ["g1", "k1"]),
++            ("conflict_retry", [j("k1", "kimi", "s/a.py"), j("g1", "gemini", "s/b.py", "S/A.PY"), j("g2", "gemini", "s/b.py")], ALL, ["k1", "g2"]),
++            ("unicode_casefold", [j("k1", "kimi", "d/straße.py"), j("g1", "gemini", "D/STRASSE.py"), j("g2", "gemini", "d/über.py")], ALL, ["k1", "g2"]),
++            ("parent_child", [j("k1", "kimi", "a/b/c.py"), j("g1", "gemini", "A/B"), j("g2", "gemini", "a/b/c.py/d.py"), j("g3", "gemini", "a/b2/c.py")], ALL, ["k1", "g3"]),
++            ("prefix_non_conflict", [j("k1", "kimi", "a/b"), j("g1", "gemini", "a/bc")], ALL, ["k1", "g1"]),
++        ]
++        for name, jobs, avail, expected in cases:
++            with self.subTest(name):
++                self.assertEqual(select_wave(jobs, avail), expected)
++
++    def test_invalid_paths_and_workers(self) -> None:
++        bad_paths = ["/a.py", "a\\b.py", "a:b.py", "", "a//b.py", "a/b/", ".", "./a.py", "a/./b.py", "..", "../a.py", "a/../b.py"]
++        for path in bad_paths:
++            with self.subTest(path=path):
++                jobs = [j("k1", "kimi", "ok1.py"), j("g1", "gemini", "ok2.py"), j("k2", "kimi", path)]
++                with self.assertRaises(ValueError):
++                    select_wave(jobs, ALL)
++        bad_cases = [
++            ("unavail_bad_path", [j("g1", "gemini", "../bad.py")], {"kimi"}),
++            ("third_job_late", [j("k1", "kimi", "a.py"), j("g1", "gemini", "b.py"), j("x1", "claude", "c.py")], ALL),
++            ("third_job_unavail", [j("x1", "claude", "a.py")], set()),
++            ("third_avail", [], {"kimi", "claude"}),
++        ]
++        for name, jobs, avail in bad_cases:
++            with self.subTest(name):
++                with self.assertRaises(ValueError):
++                    select_wave(jobs, avail)
++
++    def test_immutability(self) -> None:
++        jobs = [j("k1", "kimi", "a/b.py"), j("g1", "gemini", "a/b.py/c.py"), j("g2", "gemini", "a/b/c.py")]
++        avail = {"kimi", "gemini"}
++        jobs_orig, avail_orig = copy.deepcopy(jobs), copy.deepcopy(avail)
++        self.assertEqual(select_wave(jobs, avail), ["k1", "g2"])
++        self.assertEqual(jobs, jobs_orig)
++        self.assertEqual(avail, avail_orig)
++
++
++if __name__ == "__main__":
++    unittest.main()

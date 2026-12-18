@@ -1,0 +1,8 @@
+{
+  "features": [
+    {
+      "name": "wave",
+      "contract": "Implement select_wave(jobs, available) -> list[str] in scripts.wave. jobs is an ordered list of ready dicts with unique string id, worker (kimi or gemini), and nonempty writes (list of relative POSIX file paths). available is a subset of {'kimi','gemini'}. Validate ALL inputs before selecting. Raise ValueError for any unknown worker (in jobs or available), absolute paths, backslash, colon, or empty, '.' or '..' path segments. Other paths are prevalidated by caller. Then greedily select at most two ids in input order, only available workers, at most one per worker. Conflict if any write matches a previously selected path by casefold or is its parent or child at slash boundaries. Skipped jobs reserve nothing. Never mutate inputs. Keep solution compact. Tests should cover empty, unavailable, order, duplicate worker, conflict then retry, unicode, parent/child, invalid paths, third worker, and immutability. Prefer 35-65 lines and parameterized tests."
+    }
+  ]
+}

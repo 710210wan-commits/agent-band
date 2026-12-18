@@ -12,7 +12,6 @@ from threading import Lock, Thread
 from scripts.agy_isolation import SYS, finish, identity, process, run
 from scripts.agy_proxy import relay
 
-NODE = Path("S:/Coding/nodeJs/node.exe")
 NODE_HASH = "58e74bf02fc5bbacc41dcb8bef089961cd5bddd37830b87784e4fc624d145d1f"
 HEADER = Struct("!II")
 OAUTH = "oauth2.googleapis.com"
@@ -121,7 +120,10 @@ def transport(channels, address, ready, failed):
 @contextmanager
 def bridge(sid, work, upstream):
     binary = work / "node.exe"
-    shutil.copyfile(NODE, binary)
+    node = shutil.which("node.exe")
+    if not node or not Path(node).is_absolute():
+        raise OSError("missing Node runtime")
+    shutil.copyfile(node, binary)
     with binary.open("rb") as stream:
         if file_digest(stream, "sha256").hexdigest() != NODE_HASH:
             raise OSError("unexpected Node runtime")

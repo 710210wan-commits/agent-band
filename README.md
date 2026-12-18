@@ -1,8 +1,8 @@
-# Agent Band · 本地多模型协作
+# Agent Band v0.2.0 · 本地多模型协作
 
-**v0.1.0 已实现交叉审查和额度查询。** 在 Windows 上用 Codex 和 Kimi 并行审查同一份 Git 差异，可选 Gemini 4 Neon High。保留原来的 `$team-review` 和 `$team-quota` 入口。第二阶段的并行开发处于设计验证期。
+**已实现交叉审查、额度查询和可恢复的 Python 开发任务。** 在 Windows 上用 Codex 和 Kimi 并行审查同一份 Git 差异，可选 Gemini 4 Neon High。保留 `$team-review` 和 `$team-quota` 入口。开发模式可把已提交的功能说明拆为实现和测试两项，单独重派，隔离验证后显式批准新增文件。
 
-[版本记录](CHANGELOG.md) · [第二阶段方案和两份任务样例](docs/orchestrator.md) · [宿主机三审实测](docs/host-trio.md)
+[D3 开发和恢复](docs/d3.md) · [版本记录](CHANGELOG.md) · [D2 实跑和候选补丁](docs/d2.md) · [D1 离线调度与基准](docs/d1.md) · [第二阶段方案](docs/orchestrator.md) · [宿主机三审实测](docs/host-trio.md)
 
 ## 首次使用
 
@@ -14,7 +14,7 @@ uv pip install --python .venv\Scripts\python.exe --require-hashes -r requirement
 .\.venv\Scripts\python.exe -I -X utf8 scripts/probe.py --mock
 ```
 
-实审需要已登录的 Codex 桌面 CLI、Claude Code 和 Kimi Code 凭据。Google 第三席单独配置。仓库不附带账号、CLI、代理启动器或技能安装。示例中的 `S:\Projects\team-review` 是开发机路径。安装技能时，把复制到用户目录的两份 SKILL.md 中的工具路径改为自己的绝对路径，目标仓库路径另传。隔离诊断另有固定的 Node 路径和指纹，见 [P4.6](docs/p4.6.md)。
+实审需要已登录的 Codex 桌面 CLI、Claude Code 和 Kimi Code 凭据。Google 第三席单独配置。仓库不附带账号、CLI、代理启动器或技能安装。安装技能时，把复制到用户目录的两份 SKILL.md 中的工具路径改为自己的绝对路径，目标仓库路径另传。隔离诊断另有固定的 Node 指纹，见 [P4.6](docs/p4.6.md)。
 
 公开历史从 v0.1.0 快照开始。早期实测记录中的短提交号只在原始开发仓库有效。新克隆可用上面的固定样例，或在有暂存改动的仓库中预演。
 
@@ -58,7 +58,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py -I -X utf8 scripts/agy.py probe
 ```
 
-本机已安装用户级技能。若当前会话的技能清单未刷新，新开会话输入 `$team-review`。入口固定指向 `S:\Projects\team-review` 的虚拟环境和脚本。重装时先确认目标目录不存在，再把 `skills\team-review` 复制到 `%USERPROFILE%\.codex\skills\team-review`。移动工具后同步更新两份技能路径。
+用户级技能需单独安装。若当前会话的技能清单未刷新，新开会话输入 `$team-review`。将用户目录副本中的占位符替换为可信工具仓库绝对路径。模板使用 `<AGENT_BAND_HOME>` 的虚拟环境和脚本。重装时先确认目标目录不存在，再把 `skills\team-review` 复制到 `%USERPROFILE%\.codex\skills\team-review`。移动工具后同步更新两份技能路径。
 
 只卸载 P3 入口时，核对用户级目录仅有 SKILL.md 和 agents\openai.yaml，移除该目录即可。保留其他技能、CLI、登录、仓库和共用的 .venv。若整个工具退役，才考虑移除工具仓库的隔离环境。P3 无新增运行依赖。
 
@@ -109,7 +109,7 @@ $result.report.verdicts | Format-Table file, line, status, reasoning
 
 ## P1.5 查看额度
 
-在 Codex 输入 `$team-quota`。此机已安装用户级 Skill，调用路径固定为 `S:\Projects\team-review`。移动仓库时同步更新 Skill 路径。PowerShell 也可从项目根目录运行。
+在 Codex 输入 `$team-quota`。先将技能模板中的工具路径占位符替换为实际安装目录，模板标记为 `<AGENT_BAND_HOME>`。移动仓库时同步更新 Skill 路径。PowerShell 也可从项目根目录运行。
 
 ```powershell
 if (-not $env:CODEX_APP_RUNTIME_CLI_PATH) {

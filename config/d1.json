@@ -1,0 +1,21 @@
+{
+  "quota": {"kimi": null, "gemini": null},
+  "jobs": [
+    {
+      "id": "implementation",
+      "worker": "kimi",
+      "packet": "docs/tasks/kimi-wave.md",
+      "writes": ["scripts/wave.py"],
+      "delay_ms": 600,
+      "timeout_ms": 2000
+    },
+    {
+      "id": "tests",
+      "worker": "gemini",
+      "packet": "docs/tasks/gemini-wave.md",
+      "writes": ["tests/test_wave.py"],
+      "delay_ms": 600,
+      "timeout_ms": 2000
+    }
+  ]
+}

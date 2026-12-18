@@ -21,7 +21,7 @@ description: 仅在用户显式调用 $team-review 时运行。对 Windows 本�
 
 ```powershell
 $repo = (Get-Location).Path
-$tool = 'S:\Projects\team-review'
+$tool = '<AGENT_BAND_HOME>'
 $py = Join-Path $tool '.venv\Scripts\python.exe'
 $scope = @('--repo', $repo, '--scope', 'staged')
 # working 改为 @('--repo', $repo, '--scope', 'working')

@@ -2,6 +2,24 @@
 from contextlib import contextmanager
 import ctypes as ct
 from ctypes import wintypes as wt
+import subprocess
+from time import monotonic
+
+
+def communicate_until(child, payload, timeout, stop):
+    """Poll for cancellation inside contain(), sending stdin exactly once."""
+    if stop is None:
+        return child.communicate(payload, timeout)
+    deadline = monotonic() + timeout
+    while not stop.is_set():
+        left = deadline - monotonic()
+        if left <= 0:
+            break
+        try:
+            return child.communicate(payload, min(left, 0.5))
+        except subprocess.TimeoutExpired:
+            payload = None
+    raise TimeoutError
 
 
 class BasicLimits(ct.Structure):

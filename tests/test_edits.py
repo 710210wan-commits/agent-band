@@ -21,7 +21,7 @@ class BandSkillTests(unittest.TestCase):
     def test_skill_is_discoverable_and_bound_to_trusted_tools(self):
         folder = Path(__file__).resolve().parents[1] / "skills/agent-band"
         guide = (folder / "SKILL.md").read_text("utf8")
-        for term in ("<AGENT_BAND_HOME>", "develop.py", "--host-gemini", "review --live",
+        for term in ("$env:LOCALAPPDATA", "develop.py", "--host-gemini", "review --live",
                      "verify --bundle", "apply --approve", ".local/band-request.json"):
             self.assertIn(term, guide)
         policy = (folder / "agents/openai.yaml").read_text("utf8")

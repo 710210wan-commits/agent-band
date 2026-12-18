@@ -56,6 +56,22 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(code, 200)
             self.assertNotIn(self.app.key.encode(), raw)
 
+    def test_trial_is_explicit_fixed_and_serialized(self):
+        req = dict(action="trial", seat="gemini", model=agy.MODEL, host_gemini=True, confirm=True)
+        route = "/api/probe"
+        self.app.discovery.read = Mock(return_value={})
+        with patch.object(gui.trial, "execute", return_value={"code": "ok"}) as execute:
+            self.assertIsNone(json.loads(self.request("/api/discover")[1])["trials"]["kimi"]["last"])
+            self.assertEqual(self.request(route, req, **{"X-Band-Key": ""})[0], 403)
+            for change in [dict(prompt="other"), dict(confirm=1), dict(host_gemini=False),
+                           dict(model=ALT), dict(seat="external"), dict(host_gemini=1)]:
+                self.assertEqual(self.request(route, req | change)[0], 400)
+            with self.app.testing:
+                self.assertEqual(self.request(route, req)[0], 409)
+            execute.assert_not_called()
+            self.assertEqual(self.request(route, req)[0], 200)
+            execute.assert_called_once_with("gemini", self.prefs.parent, host_gemini=True)
+
     def test_research_preview_is_offline(self):
         route = "/api/research-preview"
         body = dict(research=dict(search=["kimi"], read=["gemini", "codex"]), pages=2)

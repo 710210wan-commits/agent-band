@@ -1,0 +1,15 @@
+{
+  "name": "agent-band",
+  "description": "Windows x64 本地多模型协作工具。",
+  "owner": {
+    "name": "Agent Band"
+  },
+  "plugins": [
+    {
+      "name": "agent-band",
+      "source": "./",
+      "description": "Windows 本地多模型协作、Git 交叉审查和额度查询。",
+      "category": "productivity"
+    }
+  ]
+}

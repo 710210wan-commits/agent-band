@@ -19,7 +19,7 @@ class SkillTests(unittest.TestCase):
         for term in ("$team-review working", "$team-review branch main deep", "--sha256",
                      "--report", "--repo", "--live", "未完成", "待核实", "--trio", "宿主机",
                      "gemini-4-neon-high", "默认双审不调用 Google", "无系统级只读隔离",
-                     r"<AGENT_BAND_HOME>", "snapshot.py", "review.py"):
+                     r"$env:LOCALAPPDATA", "snapshot.py", "review.py"):
             self.assertIn(term, guide)
 
     def exercise(self, live=False, trio=False, mode="normal"):

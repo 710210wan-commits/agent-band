@@ -33,8 +33,50 @@ function quotaState(k){
   const values=(failed?[]:data?.[k]?.windows||[]).filter(w=>Number.isFinite(w.remaining_pct)&&Date.parse(w.resets_at)>Date.now());
   return values.length?Math.min(...values.map(w=>w.remaining_pct)):null;
 }
+let testingSeat='';
+const tested=new Map();
+const trialRoles={codex:'主控、审查、调研',kimi:'开发、测试、审查、调研',gemini:'开发、测试、可选三审、调研'};
+function trialRow(body,k,available){
+  const plan=found.trials?.[k];
+  if(!plan)return;
+  const r=plan.last, active=testingSeat===k;
+  const box=el('div',undefined,'trial'),line=el('div',undefined,'deviceTitle');
+  const label=active?'正在试跑…':!r?'未试跑':r.code==='ok'?'上次通过':r.attempted?'上次未通过':'上次未发起';
+  const button=providerButton(r?'重新试跑':'真实试跑',()=>testModel(k));
+  button.disabled=!!testingSeat||detecting||!available||quotaState(k)===0;
+  button.setAttribute('aria-label',names[k]+' '+button.textContent);
+  line.append(el('span',label,'flag '+(active||!r?'':r.code==='ok'?'ok':'warn')),el('b',plan.model),button);
+  box.append(line,el('p','支持角色 · '+trialRoles[k]));
+  if(r&&!active){
+    const summary=r.at.slice(0,16).replace('T',' ')+' 北京时间 · '+(r.elapsed_ms/1000).toFixed(1)+' 秒';
+    box.append(el('p',summary+' · '+r.hint+(r.saved===false?' 记录未保存。':'')));
+  }
+  if(!active&&(!available||quotaState(k)===0)){
+    box.append(el('p',quotaState(k)===0?'额度已用尽，请等待恢复。':'请先按上方提示完成配置并重新检测。'));
+  }
+  body.append(box);
+}
+async function testModel(k){
+  if(detecting||testingSeat||stopped)return;
+  const {route,model,prompt}=found.trials[k], host=k==='gemini';
+  const warning=host?'\n宿主 agy 使用现有登录与代理，无系统级只读隔离，可能访问文件和网络。':'';
+  if(!confirm(route+' · '+model+'\n仅发送固定短句，不附带项目内容。可能计费。\n'+prompt+warning+'\n确认试跑一次？'))return;
+  testingSeat=k;lockScan(true);message('');drawSetup();
+  $('scanStatus').textContent='正在验证 '+names[k]+' · 请等待结果，避免重复计费。';
+  let problem='';
+  try{
+    const r=await request('probe',{action:'trial',seat:k,model,confirm:true,host_gemini:host},220000);
+    found.trials[k].last=r;
+    tested.set(k,r.code==='ok');
+  }catch(e){
+    problem=e.message==='409'?'其他窗口正在试跑，请稍后重新检测。':'未收到试跑结果，可能已计费。请重新检测查看记录。';
+  }finally{
+    testingSeat='';lockScan(false);
+    if(!stopped){drawSetup();if(problem)$('scanStatus').textContent=problem}
+  }
+}
 function controller(){
-  return found.codex?.auth==='signed_in'&&quotaState('codex')!==0?'codex':'manual';
+  return tested.get('codex')!==false&&found.codex?.auth==='signed_in'&&quotaState('codex')!==0?'codex':'manual';
 }
 let proposed=[],proposalSeq=0;
 async function propose(){
@@ -52,7 +94,7 @@ async function propose(){
   }
   proposed=ready;
   const label=k=>names[k]||info.providers[k]?.name;
-  const review=found.codex?.auth==='signed_in'&&selected.includes('kimi')&&quotaState('codex')!==0;
+  const review=controller()==='codex'&&selected.includes('kimi');
   $('proposal').replaceChildren();
   if(ready.length){
     const lead=controller()==='codex'?'Codex 主控':'自行设计';
@@ -69,8 +111,8 @@ async function propose(){
 }
 function makePool(kimi,gemini,local){
   selected=[];
-  if(kimi&&quotaState('kimi')!==0)selected.push('kimi');
-  if(gemini&&quotaState('gemini')!==0)selected.push('gemini');
+  if(kimi&&tested.get('kimi')!==false&&quotaState('kimi')!==0)selected.push('kimi');
+  if(gemini&&tested.get('gemini')!==false&&quotaState('gemini')!==0)selected.push('gemini');
   for(const [id,r] of Object.entries(info?.providers||{})){
     if(r.kind==='ollama'&&r.base===info.endpoints.ollama&&local.includes(r.model))selected.push(id);
   }
@@ -88,21 +130,24 @@ function drawSetup(){
   $('devices').replaceChildren();
   const codex=c?.auth==='signed_in';
   const runtime=c?.desktop?'桌面版'+(c.standalone?' + 独立 CLI，优先桌面版':''):c?.standalone?'独立 CLI':'';
-  device('Codex',codex?'已登录':c?.found?'待核实':'未发现',
+  const codexBody=device('Codex',codex?'已登录':c?.found?'待核实':'未发现',
     codex?runtime+' · 主控与审查':(runtime||'安装桌面版或签名 CLI')+'，完成登录后重新检测。','codex',codex?'ok':'');
+  trialRow(codexBody,'codex',codex);
   const native=a?.auth==='signed_in';
   device('Claude Code',native?'已登录':a?.auth==='login'?'未登录':a?.found?'待核实':'未发现',
     a?.verified?'原生 Claude 仅检测登录。Kimi 使用独立凭据。':a?.found?'未核实客户端签名，请检查原生安装。':'安装官方原生客户端可启用 Kimi 通道。',
     'claude',native?'ok':'');
   const kimi=!!(a?.verified&&a.key&&(quotaState('kimi')!==null||info?.catalogs.kimi.length));
-  device('Kimi Code',kimi?quotaState('kimi')===0?'额度用尽':'已连接':!a?'检测失败':!a.key?'缺少凭据':'待核实',
+  const kimiBody=device('Kimi Code',kimi?quotaState('kimi')===0?'额度用尽':'已连接':!a?'检测失败':!a.key?'缺少凭据':'待核实',
     kimi?'通过 Claude Code 调用 · 支持开发和审查':!a?.key?'配置 Windows 用户变量 MOONSHOT_API_KEY 后重新检测。':
     !a.verified?'已找到凭据，还需安装签名版 Claude Code。':'凭据已配置，未取得额度或型号。','kimi',kimi&&quotaState('kimi')!==0?'ok':'warn');
+  trialRow(kimiBody,'kimi',a?.verified&&a.key);
   const gemini=g?.verified&&g.reachable&&g.auth==='signed_in';
   const ag= device('Antigravity',gemini?quotaState('gemini')===0?'额度用尽':'已登录':!g?'检测失败':!g.found?'缺少 agy':!g.verified?'版本不符':!g.reachable?'代理不可用':'待核实',
     gemini?'Gemini 4 Neon High · 支持开发和可选三审':!g?.found?(g?.desktop?'已发现桌面版。':'')+'需要已校验的 agy 1.5.32。':
     !g.verified?'保留现有版本，需配置已校验的 agy 1.5.32。':!g.reachable?'检查下方本机代理。':'请在官方客户端确认登录及网络。','agy',gemini&&quotaState('gemini')!==0?'ok':'warn');
   if(g?.reachable&&!g.found)ag.append(providerButton('安装指定版 agy',installAgy));
+  trialRow(ag,'gemini',gemini);
   const local=o?.models||[];
   const oll= device('Ollama',o?.online?'已连接':o?.found?'服务未启动':'未发现',
     o?.online?'本机目录 · '+local.length+' 个型号'+(local.length?'':'，请先在 Ollama 下载模型。'):
@@ -137,13 +182,15 @@ function drawSetup(){
   }
   $('languageTools').append(el('p','仅确认工具和配置。实际可用性以候选验证为准。配置说明见 docs/d5.5.md。'));
   skillRows(found.skills);
-  makePool(kimi,gemini,local);
-  $('scanStatus').textContent='检测完成 · '+selected.length+' 个开发席可选。连接状态不代表推理成功。';
+  makePool(kimi||!!(a?.verified&&a.key&&tested.get('kimi')),gemini,local);
+  $('scanStatus').textContent='检测完成 · '+selected.length+' 个开发席可选。'+
+    ([...tested.values()].includes(false)?'本轮未通过的席位已从推荐中移除。':'连接状态与推理结果分开显示。');
 }
 function message(text){$('setupMessage').textContent=text}
 function lockScan(value){
   detecting=value;
   for(const id of ['rescan','setProxy','autoPort','skipSetup','port'])$(id).disabled=value;
+  for(const b of document.querySelectorAll('.trial button'))if(value)b.disabled=true;
   if(value)$('usePlan').disabled=true;
 }
 async function scan(again=false){
@@ -156,7 +203,7 @@ async function scan(again=false){
     const [result]=await Promise.all([request('discover'),again?refresh():initialQuota,
       again?request('models').then(models):initialModels]);
     if(stopped)return;
-    found=result;lockScan(false);drawSetup();
+    found=result;tested.clear();lockScan(false);drawSetup();
   }catch{
     found=null;selected=[];$('devices').replaceChildren();$('pool').replaceChildren();
     $('proposal').replaceChildren();$('readiness').textContent='请重新检测后再生成草稿。';

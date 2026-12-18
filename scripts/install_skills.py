@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import os
+import re
 from pathlib import Path
 import stat
 import sys
@@ -32,13 +33,15 @@ PREVIOUS562 = (PREVIOUS561[0], "2c670d1c97ad1834e4530a15eff3fc5ea0c3e80d2c289dac
 PREVIOUS57 = (PREVIOUS561[0], "154b15ca8a7e05408acbec15748f4e8eee8e5686474fe8c2d847816d7f574965")
 PREVIOUS58 = (PREVIOUS561[0], "ed8ae3f3c23b92f750c0ba0fc585b151f93736f69a303fb0f0c60f9747ff4c16")
 PREVIOUS59 = (PREVIOUS561[0], "dba4623512028fc5bd9b601cbf71416ba965c88d3bdd5f0ce99d1062ca0188b2")
+PREVIOUS510 = (PREVIOUS561[0], "1eb4718c18b53c4e6a1639117b0bbf8c84adec26f83b6c47337aff238bfce660")
 
 
 def upgrade(target, expected, root):
     current = [(target / f).read_text("utf8") for f in FILES]
     home = str(root).replace("'", "''")
     hashes = tuple(sha256(text.replace(home, "<AGENT_BAND_HOME>").encode()).hexdigest() for text in current)
-    if hashes not in (PREVIOUS, PREVIOUS53, PREVIOUS54, PREVIOUS55, PREVIOUS561, PREVIOUS562, PREVIOUS57, PREVIOUS58, PREVIOUS59):
+    if hashes not in (PREVIOUS, PREVIOUS53, PREVIOUS54, PREVIOUS55, PREVIOUS561, PREVIOUS562,
+                      PREVIOUS57, PREVIOUS58, PREVIOUS59, PREVIOUS510):
         return False
     # Write instructions first. Enable automatic discovery only after the new safeguards exist.
     for file in reversed(FILES):
@@ -55,6 +58,15 @@ def plain(path, directory=True):
     info = path.lstat()
     return (not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT and
             (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1))
+
+
+def render(text, root):
+    """Bind a portable skill to a trusted standalone installation."""
+    home = str(root).replace("'", "''")
+    text = re.sub(r"\n<!-- portable -->\n.*?\n<!-- /portable -->\n", "", text, flags=re.S)
+    text = re.sub(r'"\$env:LOCALAPPDATA\\AgentBand\\engine([^"\n]*)"',
+                  lambda m: "'" + home + m[1] + "'", text)
+    return text.replace(r"%LOCALAPPDATA%\AgentBand\engine", home)
 
 
 def skills(install=False, *, home=None, root=ROOT, host="codex", update=False):
@@ -74,7 +86,7 @@ def skills(install=False, *, home=None, root=ROOT, host="codex", update=False):
                 path = source / file
                 if not all(plain(d) for d in (source.parent, source, path.parent)) or not plain(path, False):
                     raise ValueError("unsafe template")
-                expected[file] = path.read_text("utf8").replace("<AGENT_BAND_HOME>", str(root).replace("'", "''"))
+                expected[file] = render(path.read_text("utf8"), root)
             if target.exists():
                 if not all(plain(target / f, False) for f in expected):
                     raise ValueError("unsafe installation")
@@ -114,8 +126,9 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--host", action="append", choices=HOSTS)
     group.add_argument("--detected", action="store_true")
+    parser.add_argument("--strict", action="store_true", help="Report any preserved skill as a conflict")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--update", action="store_true", help="Upgrade unchanged D5.2 through D5.9 agent-band skills")
+    mode.add_argument("--update", action="store_true", help="Upgrade unchanged D5.2 through D5.10 agent-band skills")
     mode.add_argument("--check", action="store_true", help="List host skill status without making changes")
     args = parser.parse_args(argv)
     hosts = detected() if args.detected else args.host or ["codex"]
@@ -126,7 +139,7 @@ def main(argv=None):
     for host in dict.fromkeys(hosts):
         for name, state in skills(not args.check, host=host, update=args.update).items():
             print(host, name, state)
-            failed |= state == "unavailable" or (args.update and name == "agent-band" and state == "preserved")
+            failed |= state == "unavailable" or (state == "preserved" and (args.strict or (args.update and name == "agent-band")))
             if state == "preserved":
                 print("  Existing copy differs or points elsewhere. Check the path before use. See docs/d5.3.md.")
     return int(failed)

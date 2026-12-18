@@ -1,12 +1,35 @@
-# Agent Band v0.3.0 · 本地多模型协作
+# Agent Band · D5.12 · 本地多模型协作
 
 在现有 Agent 会话里规划任务、分配实现和测试、查资料、审查 Git 差异。Windows 本地控制台负责检测、额度和分工，只读监视器显示进度。执行前可以核对接收方及发送范围，写回候选需要单独批准。
 
-[下载 v0.3.0 源码包](https://github.com/710210wan-commits/agent-band/archive/refs/tags/v0.3.0.zip) · [版本变化](CHANGELOG.md) · [接入指南](docs/d5.3.md) · [运行环境](docs/d5.2.5.md)
+[下载当前源码包](https://github.com/710210wan-commits/agent-band/archive/refs/heads/main.zip) · [安装与插件](docs/d5.12.md) · [版本变化](CHANGELOG.md) · [接入指南](docs/d5.3.md) · [运行环境](docs/d5.2.5.md)
+
+## 一句话安装 · Windows x64
+
+发给正在使用的 Agent 即可。
+
+> 帮我安装 https://github.com/710210wan-commits/agent-band 到当前 Agent，完成离线自检，不调用模型。
+
+安装指引供宿主 Agent 使用。将官方 main 源码下载到长期保留的空目录，核对来源，避免覆盖同名目录。按当前宿主执行 `Install-Agent-Band.cmd codex --yes`，其他宿主将 codex 换为 claude、antigravity、kimi 或 gemini。首次安装可能通过 WinGet 安装 Git、uv，并下载 Python 3.13 和锁定依赖。只为指定宿主注册，遇到 preserved 保留原文件并报告。核对退出码、离线 PASS 和技能状态，提示新开会话。安装不会登录、调用模型或发送代码。
+
+自行安装可解压源码，双击 [Install-Agent-Band.cmd](Install-Agent-Band.cmd) 确认后接入检测到的宿主。只选一种分发方式，已有独立版请在原目录升级。
+
+**技能或插件用户**也可以选下面一种方式。已有同名技能时先检查冲突。新开会话后说「初始化 Agent Band 并离线自检」，让技能准备本机引擎。详细步骤见[分发说明](docs/d5.12.md)。
+
+~~~powershell
+npx skills@1.11.0 add 710210wan-commits/agent-band -g -a codex --copy --skill agent-band team-review team-quota
+~~~
+
+Claude Code 会话中运行以下两条命令。
+
+~~~text
+/plugin marketplace add 710210wan-commits/agent-band
+/plugin install agent-band@agent-band
+~~~
 
 ## Windows x64 首次使用
 
-1. 解压到长期保留、可写的目录。双击 **Start-Agent-Band.cmd**，确认首次安装。缺少 Git 或 uv 时会尝试通过 WinGet 安装。uv 准备 Python 3.13 和锁定依赖。需要联网，不附带模型、客户端、代理或账号。
+1. 使用独立版时，解压到长期保留、可写的目录。双击 **Start-Agent-Band.cmd** 打开看板，未安装时会提示初始化。缺少 Git 或 uv 时会尝试通过 WinGet 安装。uv 准备 Python 3.13 和锁定依赖。需要联网，不附带模型、客户端、代理或账号。
 2. 在「本机环境」查看检测结果。没有模型账号也可完成设置，双击 **Check-Agent-Band.cmd** 运行离线模拟审查。看到 PASS 表示本地运行环境正常，真实账号需另行验证。
 3. Codex 用户新开会话。Claude Code、Antigravity、Gemini CLI、Kimi CLI 用户运行 **Connect-Agent-Band.cmd**，查看将接入的宿主和已有技能，确认后新开会话。仅安装技能不会使宿主成为可派单的模型。
 4. 在干净的目标 Git 仓库里试一句「用 `$agent-band` 分析这个项目的测试依赖，先列修改范围，暂不派单」。如需实际开发，先在「协作分工」检查席位。双击 **Watch-Agent-Band.cmd** 查看进度，回原会话确认操作。
@@ -23,6 +46,7 @@
 | 想做什么 | 怎么开始 | 条件 |
 |---|---|---|
 | 只试安装 | [离线自检](Check-Agent-Band.cmd) | 固定合成样例，不需模型登录 |
+| 确认模型能否回复 | [本机环境 → 真实试跑](docs/d5.11.md) | 按席确认，仅发固定短句，可能计费。支持 Kimi、Gemini、Codex |
 | 分析依赖和规划 | [项目规划](docs/d5.9.md) | 本地分析不调用模型。下载包本身没有 Git 历史，请选已提交的 Git 项目 |
 | 分工开发 | [工作流](docs/d5.8.md) · [分批集成](docs/d5.10.md) | 可用 Kimi、宿主 Gemini 或已配置的外接模型。写入检查点前需让目标仓库忽略 `.local/` |
 | 开发语言 | [验证环境](docs/d5.5.md) | Python、JavaScript、TypeScript 或 .NET Framework C#，每批一种语言 |
@@ -87,7 +111,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py -I -X utf8 scripts/agy.py probe
 ```
 
-使用初始化程序安装后，若缺少用户级技能，可在「本机环境」补装。若当前会话的技能清单未刷新，新开会话输入 `$team-review`。将用户目录副本中的占位符替换为可信工具仓库绝对路径。模板使用 `<AGENT_BAND_HOME>` 的虚拟环境和脚本。重装时先确认目标目录不存在，再把 `skills\team-review` 复制到 `%USERPROFILE%\.codex\skills\team-review`。移动工具后同步更新两份技能路径。
+使用初始化程序安装后，若缺少用户级技能，可在「本机环境」补装。若当前会话的技能清单未刷新，新开会话输入 `$team-review`。独立安装器自动绑定本机路径。插件版使用固定引擎目录，避免在同一宿主重复注册。
 
 只卸载 P3 入口时，核对用户级目录仅有 SKILL.md 和 agents\openai.yaml，移除该目录即可。保留其他技能、CLI、登录、仓库和共用的 .venv。若整个工具退役，才考虑移除工具仓库的隔离环境。P3 无新增运行依赖。
 
@@ -138,7 +162,7 @@ $result.report.verdicts | Format-Table file, line, status, reasoning
 
 ## P1.5 查看额度
 
-在 Codex 输入 `$team-quota`。先将技能模板中的工具路径占位符替换为实际安装目录，模板标记为 `<AGENT_BAND_HOME>`。移动仓库时同步更新 Skill 路径。PowerShell 也可从项目根目录运行。
+在 Codex 输入 `$team-quota`。独立版移动工具目录时请核对已安装的技能路径。PowerShell 也可从项目根目录运行。
 
 ```powershell
 if (-not $env:CODEX_APP_RUNTIME_CLI_PATH) {

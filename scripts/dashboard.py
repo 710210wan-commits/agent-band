@@ -15,7 +15,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
 from scripts import model_choices as choices
-from scripts import discovery, install_skills, onboarding, providers, routing
+from scripts import discovery, install_skills, onboarding, providers, routing, trial
 from scripts.dispatch import MODELS
 from scripts.review import SEATS
 
@@ -83,6 +83,7 @@ class Dashboard(ThreadingHTTPServer):
         self.setup = prefs.with_name("onboarding.json")
         self.prefs = prefs
         self.changes = threading.Lock()
+        self.testing = threading.Lock()
 
     def configure(self, body):
         if body == {"action": "install_agy"}:
@@ -107,6 +108,20 @@ class Dashboard(ThreadingHTTPServer):
         pass
 
     def probe(self, body):
+        if body.get("action") == "trial":
+            seat = body.get("seat")
+            if (not isinstance(seat, str) or seat not in trial.MODELS
+                    or set(body) != {"action", "seat", "model", "confirm", "host_gemini"}
+                    or body["model"] != trial.MODELS[seat] or body["confirm"] is not True
+                    or body["host_gemini"] is not (seat == "gemini")):
+                raise ValueError("invalid trial")
+            if not self.testing.acquire(blocking=False):
+                raise FileExistsError("trial in progress")
+            try:
+                return trial.execute(seat, self.prefs.parent, host_gemini=body["host_gemini"])
+            finally:
+                self.testing.release()
+                self.quota.expires = 0
         if body.get("action") == "list":
             spec = dict(body["spec"], name="catalog", model="catalog", response="")
             _, record = providers.create(spec, body.get("key"))
@@ -220,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/setup":
                 result = app.configure(body)
             elif self.path == "/api/discover":
-                result = app.discovery.get()
+                result = dict(app.discovery.get(), trials=trial.describe(app.prefs.parent))
             elif self.path == "/api/quota":
                 result = app.quota.get()
             elif self.path == "/api/models":

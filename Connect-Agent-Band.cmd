@@ -14,7 +14,7 @@ if errorlevel 1 (
   exit /b 1
 )
 echo Add the Agent Band skill to the hosts listed above.
-echo This enables automatic skill discovery. Only unchanged D5.2 through D5.9 templates can be upgraded.
+echo This enables automatic skill discovery. Only unchanged D5.2 through D5.10 templates can be upgraded.
 echo Custom copies will be preserved. No task or model will be started.
 "%SystemRoot%\System32\choice.exe" /m "Connect these hosts"
 if errorlevel 2 exit /b 1

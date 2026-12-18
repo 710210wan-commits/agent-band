@@ -12,6 +12,13 @@
 .device select{max-width:min(100%,300px)}
 #setup button:not(.primary),#setup select{padding:7px 11px;font-size:13px}
 #devices{margin-bottom:20px}
+.trialNote{margin:5px 0;font-size:13px}
+.trial{background:#f5f8f7;padding:10px 12px;margin-top:8px;border-radius:10px}
+.trial .deviceTitle{font-size:13px}
+.device .trial button{margin:0 0 0 auto;color:var(--green)}
+.device .trial button:disabled{opacity:.55}
+#devices .trial .flag{display:inline-block}
+#devices .device>div{flex:1}
 #network{margin:10px 0;gap:9px}
 #network label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}
 #port{min-width:0;width:100px;padding:9px;border:1px solid #b6c7bf;border-radius:8px}

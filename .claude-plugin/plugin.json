@@ -1,0 +1,12 @@
+{
+  "name": "agent-band",
+  "version": "0.3.1",
+  "author": {"name": "Agent Band"},
+  "description": "在当前会话使用 Agent Band 规划、调研、开发、审查及查询配额。需要 Windows x64。",
+  "repository": "https://github.com/710210wan-commits/agent-band",
+  "skills": [
+    "./skills/agent-band",
+    "./skills/team-review",
+    "./skills/team-quota"
+  ]
+}

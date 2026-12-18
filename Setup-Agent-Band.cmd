@@ -2,7 +2,8 @@
 setlocal
 cd /d "%~dp0" || exit /b 1
 echo Agent Band - Windows x64 setup
-echo This prepares Python 3.13, locked dependencies and missing Codex skills.
+echo This prepares Python 3.13 and locked dependencies.
+if not "%~2"=="--runtime-only" echo Missing Codex skills will also be installed.
 echo Missing Git or uv will be installed with WinGet. Network access may be needed.
 echo Existing skills will be preserved. No AI clients or model weights will be installed.
 if not "%~1"=="--yes" (
@@ -34,6 +35,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 ".venv\Scripts\python.exe" -I -c "import sys;assert sys.version_info[:2]==(3,13) and sys.maxsize>2**32" || goto fail
 uv.exe pip install --python .venv\Scripts\python.exe --require-hashes -r requirements.lock || goto fail
+if "%~2"=="--runtime-only" exit /b 0
 ".venv\Scripts\python.exe" -I -X utf8 scripts\install_skills.py || goto fail
 echo Setup complete. Check-Agent-Band.cmd runs an offline demo.
 echo For other hosts, run Connect-Agent-Band.cmd and start a new session.
